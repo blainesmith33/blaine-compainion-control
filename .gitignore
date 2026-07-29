@@ -1,0 +1,14 @@
+# Operating-system metadata
+.DS_Store
+Thumbs.db
+
+# Editors and local tooling
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
+
+# Local archives and packaging output
+*.zip
+dist/
