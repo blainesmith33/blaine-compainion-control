@@ -1,8 +1,8 @@
 ## Interface: 30300
 ## Title: blAIne CompAInion Control
-## Notes: A compact control panel for the blAIne-compAInion AzerothCore module.
+## Notes: Macro-backed action controls for the blAIne-compAInion AzerothCore module.
 ## Author: Blaine Smith
-## Version: 0.1.0
+## Version: 0.2.0
 ## SavedVariables: BlaineCompAInionControlDB
 
 BlaineCompAInionControl.lua

@@ -2,19 +2,26 @@
 
 `blAIne CompAInion Control` is a dependency-free World of Warcraft 3.3.5a
 addon for controlling the server-side `mod-compainion` module. It provides a
-small, draggable Wrath-style panel with buttons for the module's verified
-summon and dismiss commands.
+draggable Wrath-style panel with macro-backed buttons for every action verified
+by the server-module command audit.
 
-## Milestone 0.1
+## Milestone 0.2
 
-Milestone 0.1 includes:
+Milestone 0.2 includes:
 
-- A draggable control panel with **Summon**, **Dismiss**, and close buttons.
+- Action buttons for **Summon**, **Dismiss**, **Attack**, **Follow**,
+  **Passive**, **Defensive**, and **Aggressive**.
+- Normal clicks send the corresponding verified server command.
+- Dragging an action button places its addon-managed macro on the cursor so it
+  can be dropped onto a Blizzard action bar.
+- Safe macro provisioning with reuse, name/body collision protection, account
+  and character slot handling, slot-exhaustion reporting, and combat deferral.
 - Saved panel position and shown/hidden state.
 - A **Current Settings** section showing the saved panel visibility, whether
   its position is default or customized, its saved anchor/offset, and the
-  configured `.cs` and `.cd` commands.
-- `/cai` commands for showing, hiding, toggling, and resetting the panel.
+  configured `.cs` and `.cd` commands and managed-macro readiness.
+- `/cai` commands for showing, hiding, toggling, resetting, and retrying macro
+  provisioning.
 - No external libraries or addon dependencies.
 
 This milestone does **not** implement authoritative companion state or
@@ -27,12 +34,29 @@ protocol is required before those values can be presented accurately.
 
 - World of Warcraft 3.3.5a (`Interface: 30300`).
 - An AzerothCore server with the working `mod-compainion` module.
-- The server must recognize:
-  - `.cs` to summon the companion.
-  - `.cd` to dismiss the companion.
+- A server-module version that recognizes the audited action commands listed
+  below.
 
 The addon sends these commands through the normal 3.3.5a chat API. The server
 module remains responsible for command permissions, behavior, and results.
+
+### Audited action set
+
+| Button | Server command |
+| --- | --- |
+| Summon | `.cs` |
+| Dismiss | `.cd` |
+| Attack | `.compainion attack` |
+| Follow | `.compainion follow` |
+| Passive | `.compainion stance passive` |
+| Defensive | `.compainion stance defensive` |
+| Aggressive | `.compainion stance aggressive` |
+
+`.compainion summon` and `.compainion dismiss` are longer aliases for `.cs`
+and `.cd`, not separate actions. The bare `.compainion` and
+`.compainion stance` commands and the `.compainion role` and
+`.compainion profile` commands only report information, so the addon does not
+misrepresent them as action buttons.
 
 ## Installation
 
@@ -61,12 +85,31 @@ For development, the repository's inner addon directory may be symlinked into
 
 The panel is shown near the center of the screen on first use.
 
-- **Summon** sends `.cs` to the server.
-- **Dismiss** sends `.cd` to the server.
+- Click any action button to send the exact command in the audited-action table.
+- Drag any action button to pick up its corresponding managed macro, then drop
+  the cursor onto a Blizzard action-bar slot.
 - The close button hides the panel.
 - Drag the panel with the left mouse button to save a custom position.
 - **Current Settings** is refreshed when the panel is moved, shown, hidden,
-  toggled, or reset. It reports addon configuration only, not companion state.
+  toggled, or reset and when macro availability changes. It reports addon
+  configuration only, not companion state.
+
+### Managed macro behavior
+
+Managed macro names begin with `bCAI:` and their bodies carry a `bCAI`
+signature. At login, the addon:
+
+1. Reuses matching addon-managed macros.
+2. Creates missing macros in account slots where possible.
+3. Falls back to character-specific slots when account slots are full.
+4. Chooses a different managed name if the intended name belongs to an
+   unrelated macro.
+5. Reports when both macro pools are exhausted.
+
+The addon never calls `EditMacro` and never overwrites an existing macro.
+Macro creation and cursor pickup are blocked during combat; deferred creation
+is retried after combat. Normal action-button clicks continue to work when
+macro slots are full because clicking does not require a saved macro.
 
 ### Slash commands
 
@@ -77,29 +120,39 @@ The panel is shown near the center of the screen on first use.
 | `/cai hide` | Hides the panel. |
 | `/cai toggle` | Toggles the panel. |
 | `/cai reset` | Restores the default position and shows the panel. |
+| `/cai macros` | Retries creation of any missing managed macros. |
 | `/cai help` | Prints concise command help. |
 
 Panel position and visibility are stored in the
 `BlaineCompAInionControlDB` SavedVariables table and persist through `/reload`
-and logout.
+and logout. The same table records managed macro names so the addon can safely
+find and reuse them.
 
 ## In-game test procedure
 
 1. Install the addon using the directory layout above.
-2. Log into the AzerothCore realm on a character permitted to use `.cs` and
-   `.cd`.
+2. Log into the AzerothCore realm on a character permitted to use the audited
+   `mod-compainion` commands.
 3. Confirm the panel appears and its **Current Settings** section lists
-   `Shown`, `Default`, `.cs`, and `.cd`.
-4. Click **Summon** and confirm the server summons the companion.
-5. Click **Dismiss** and confirm the server dismisses the companion.
-6. Drag the panel, note that its position changes to `Customized`, then run
+   `Shown`, `Default`, `.cs`, `.cd`, and `7/7 ready`.
+4. Click **Summon**, **Dismiss**, **Attack**, **Follow**, **Passive**,
+   **Defensive**, and **Aggressive** in appropriate circumstances and confirm
+   the server performs or responds to each exact audited action.
+5. Drag each action button to an empty Blizzard action-bar slot and confirm its
+   macro is placed there. Click the resulting action-bar macro and confirm it
+   sends the same command.
+6. Open `/macro` and confirm the seven `bCAI:` macros exist. Reload and confirm
+   the addon reuses them rather than creating duplicates.
+7. Drag the panel, note that its position changes to `Customized`, then run
    `/reload`; confirm the panel returns at the saved position.
-7. Run `/cai hide`, then `/reload`; confirm the panel remains hidden. Run
+8. Run `/cai hide`, then `/reload`; confirm the panel remains hidden. Run
    `/cai show` to restore it.
-8. Run `/cai`, `/cai toggle`, `/cai help`, and `/cai reset`; confirm each
-   behaves as documented and reset reports the default position.
-9. Confirm the panel never claims a companion state after either button is
-   clicked.
+9. Run `/cai`, `/cai toggle`, `/cai macros`, `/cai help`, and `/cai reset`;
+   confirm each behaves as documented.
+10. During combat, confirm normal action clicks work but dragging reports that
+    macro pickup/provisioning is unavailable.
+11. Confirm the panel never claims companion state or stance based only on a
+    button click.
 
 ## Development validation
 
@@ -109,8 +162,10 @@ Run:
 ./tools/validate.sh
 ```
 
-The validator checks required TOC metadata, TOC load-order paths, Lua syntax
-with LuaJIT (Lua 5.1-compatible) or `luac` when available, the installable
-directory layout, and a small denylist of APIs associated with later WoW
-clients. This complements, but does not replace, testing in an actual 3.3.5a
-client.
+The validator checks required TOC metadata, TOC load-order paths, the exact
+audited action command set, Lua syntax with LuaJIT (Lua 5.1-compatible) or
+`luac` when available, the installable directory layout, macro-safety API use,
+and a small denylist of APIs associated with later WoW clients. Its mocked WoW
+API smoke test covers managed-macro reuse, collision preservation, combat
+deferral, drag pickup, and exhausted macro slots. This complements, but does
+not replace, testing in an actual 3.3.5a client.
